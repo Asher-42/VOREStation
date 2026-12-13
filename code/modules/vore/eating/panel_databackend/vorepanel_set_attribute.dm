@@ -13,6 +13,9 @@
 			// else if(whatever) //Next test here.
 			else
 				for(var/obj/belly/B as anything in host.vore_organs)
+					// Allow us to lowercase rename
+					if(B == host.vore_selected)
+						continue
 					if(lowertext(new_name) == lowertext(B.name))
 						failure_msg = "No duplicate belly names, please."
 						break
@@ -589,7 +592,7 @@
 			if(!isnum(new_temp))
 				return FALSE
 			new_temp = new_temp + T0C
-			host.vore_selected.bellytemperature = CLAMP(new_temp, T0C, 473.15)
+			host.vore_selected.bellytemperature = CLAMP(new_temp, T0C - 100, T0C + 200)
 			. = TRUE
 		if("b_temperature_damage")
 			host.vore_selected.temperature_damage = !host.vore_selected.temperature_damage
