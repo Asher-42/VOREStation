@@ -1,12 +1,19 @@
 // This file holds things required for remote borg control by an AI.
 
 GLOBAL_LIST_EMPTY(available_ai_shells)
+GLOBAL_LIST_EMPTY(available_protean_shells)
 
 /mob/living/silicon/robot
 	var/shell = FALSE
 	var/deployed = FALSE
 	var/mob/living/silicon/ai/mainframe = null
 	var/first_transfer = TRUE
+	var/mob/living/carbon/human/protean_pilot = null
+	var/protean_shell = FALSE
+	var/shell_given_name = ""
+
+/mob/living/silicon/robot/proc/protean_shell_name()
+	return shell_given_name || "[modtype] Protean Shell [num2text(ident)]"
 
 // Premade AI shell, for roundstart shells.
 /mob/living/silicon/robot/ai_shell/Initialize(mapload)
@@ -83,6 +90,9 @@ GLOBAL_LIST_EMPTY(available_ai_shells)
 	return
 
 /mob/living/silicon/robot/proc/undeploy(message)
+	if(protean_pilot)
+		protean_undeploy(message)
+		return
 	if(!deployed || !mind || !mainframe)
 		return
 //	mainframe.redeploy_action.Grant(mainframe)
@@ -106,6 +116,25 @@ GLOBAL_LIST_EMPTY(available_ai_shells)
 	if(mainframe.laws)
 		mainframe.laws.show_laws(mainframe) //Always remind the AI when switching
 	mainframe = null
+
+/mob/living/silicon/robot/proc/protean_undeploy(message)
+	var/mob/living/carbon/human/H = protean_pilot
+	protean_pilot = null
+	deployed = FALSE
+	remove_verb(src, /mob/living/silicon/robot/proc/undeploy_act)
+	SetName(protean_shell_name())
+	update_icon()
+	if(!H || QDELETED(H))
+		ghostize()
+		return
+	if(message)
+		to_chat(src, span_notice(message))
+	H.shell_form = null
+	H.forceMove(get_turf(src))
+	if(ckey)
+		H.ckey = ckey
+	if(H.client)
+		H.reset_perspective()
 
 /mob/living/silicon/robot/proc/undeploy_act()
 	set name = "Release Control"
@@ -134,4 +163,40 @@ GLOBAL_LIST_EMPTY(available_ai_shells)
 /obj/effect/landmark/free_ai_shell/Initialize(mapload)
 	if(CONFIG_GET(flag/allow_ai_shells) && CONFIG_GET(flag/give_free_ai_shell))
 		new /mob/living/silicon/robot/ai_shell(get_turf(src))
+	return ..()
+
+/mob/living/silicon/robot/protean_shell
+	protean_shell = TRUE
+	scrambledcodes = TRUE
+	lawupdate = FALSE
+
+/mob/living/silicon/robot/protean_shell/Initialize(mapload)
+	. = ..()
+	laws = new /datum/ai_laws()
+	lawupdate = FALSE
+	restrict_modules_to = GLOB.shell_module_types.Copy()
+	SetName(protean_shell_name())
+	GLOB.available_protean_shells |= src
+
+/mob/living/silicon/robot/protean_shell/connect_to_ai(mob/living/silicon/ai/AI)
+	return
+
+/mob/living/silicon/robot/protean_shell/post_mmi_setup()
+	playsound(src, 'sound/machines/twobeep.ogg', 50, 0)
+
+/mob/living/silicon/robot/protean_shell/show_laws(everyone = 0)
+	if(!laws || !LAZYLEN(laws.all_laws()))
+		to_chat(src, span_notice("You are a protean piloting a shell. You have no laws."))
+		return
+	..()
+
+/mob/living/silicon/robot/protean_shell/death(gibbed)
+	if(protean_pilot)
+		undeploy("Your shell has been destroyed.")
+	return ..()
+
+/mob/living/silicon/robot/protean_shell/Destroy()
+	if(protean_pilot)
+		undeploy()
+	GLOB.available_protean_shells -= src
 	return ..()

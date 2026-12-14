@@ -352,6 +352,13 @@
 // This type shouldn't care about brainmobs.
 /obj/item/mmi/inert
 
+/obj/item/mmi/inert/protean_remote
+	name = "protean remote interface"
+	desc = "A sophisticated board which allows a protean to pilot a synthetic chassis with their nanites."
+	icon = 'icons/obj/module.dmi'
+	icon_state = "mainboard"
+	w_class = ITEMSIZE_NORMAL
+
 // This is a 'fake' MMI that is used to let AIs control borg shells directly.
 // This doesn't inherit from /digital because all that does is add ghost pulling capabilities, which this thing won't need.
 /obj/item/mmi/inert/ai_remote

@@ -288,6 +288,15 @@
 	id = "mmi_ai_shell"
 	build_path = /obj/item/mmi/inert/ai_remote
 
+/datum/design_techweb/prosfab/cyborg/component/protean_shell
+	name = "Protean Remote Interface"
+	id = "mmi_protean_shell"
+	build_type = PROTOLATHE | PROSFAB
+	build_path = /obj/item/mmi/inert/protean_remote
+	category = list(
+		RND_CATEGORY_MECHFAB_CYBORG + RND_SUBCATEGORY_MECHFAB_CONTROL_INTERFACES
+	)
+
 //////////////////// Advanced Components ////////////////////
 /datum/design_techweb/prosfab/cyborg/component/radio_upgraded
 	name = "Improved Radio"

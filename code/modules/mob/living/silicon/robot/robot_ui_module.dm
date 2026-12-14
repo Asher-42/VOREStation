@@ -56,7 +56,7 @@
 						whitelisted += module_name
 	data["possible_modules"] = modules
 	data["whitelisted_modules"] = whitelisted
-	data["mind_name"] = R.mind.name
+	data["mind_name"] = R.mind ? R.mind.name : R.real_name
 	data["theme"] = R.get_ui_theme()
 
 	return data

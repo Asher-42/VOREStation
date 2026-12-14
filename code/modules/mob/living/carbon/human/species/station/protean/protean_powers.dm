@@ -256,6 +256,58 @@
 	else
 		to_chat(protie,span_notice("You're completely capped out on [substance]!"))
 
+
+/mob/living/carbon/human
+	var/mob/living/silicon/robot/shell_form = null
+
+/mob/living/carbon/human/proc/nanite_control_shell()
+	set name = "Pilot Borg Shell"
+	set desc = "Take control of an unoccupied protean shell within reach."
+	set category = "Abilities.Protean"
+
+	if(!istype(species, /datum/species/protean) || stat || incapacitated() || temporary_form || shell_form)
+		return
+	var/list/possible = list()
+	for(var/mob/living/silicon/robot/R as anything in GLOB.available_protean_shells)
+		if(R.protean_shell && !R.deployed && !R.protean_pilot && R.stat != DEAD && Adjacent(R))
+			possible += R
+	if(!LAZYLEN(possible))
+		to_chat(src, span_warning("No usable shell within reach."))
+		return
+	var/mob/living/silicon/robot/R = tgui_input_list(src, "Which shell?", "Shell Choice", possible)
+	if(!R || !Adjacent(R))
+		return
+	if(!do_after(src, 3 SECONDS, target = R))
+		return
+	if(R.deployed || R.protean_pilot || R.stat == DEAD)
+		to_chat(src, span_warning("The shell is no longer available."))
+		return
+
+	stop_pulling()
+	if(buckled)
+		buckled.unbuckle_mob()
+	if(l_hand)
+		drop_l_hand()
+	if(r_hand)
+		drop_r_hand()
+	remove_micros(src, src)
+
+	R.protean_pilot = src
+	R.deployed = TRUE
+	R.SetName("[real_name]")
+	R.ooc_notes = ooc_notes
+	R.ooc_notes_likes = ooc_notes_likes
+	R.ooc_notes_dislikes = ooc_notes_dislikes
+	R.ooc_notes_favs = ooc_notes_favs
+	R.ooc_notes_maybes = ooc_notes_maybes
+	R.ooc_notes_style = ooc_notes_style
+	add_verb(R, /mob/living/silicon/robot/proc/undeploy_act)
+	R.update_icon()
+	shell_form = R
+	R.ckey = ckey
+	moveToNullspace()
+
+
 ////
 //  Blob Form
 ////
