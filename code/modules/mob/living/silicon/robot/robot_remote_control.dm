@@ -168,7 +168,6 @@ GLOBAL_LIST_EMPTY(available_protean_shells)
 /mob/living/silicon/robot/protean_shell
 	protean_shell = TRUE
 	scrambledcodes = TRUE
-	lawupdate = FALSE
 
 /mob/living/silicon/robot/protean_shell/Initialize(mapload)
 	. = ..()
