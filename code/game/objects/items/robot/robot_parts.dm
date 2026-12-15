@@ -192,6 +192,7 @@
 			var/robot_type = /mob/living/silicon/robot
 			if(istype(W, /obj/item/mmi/inert/protean_remote))
 				robot_type = /mob/living/silicon/robot/protean_shell
+
 			var/mob/living/silicon/robot/O = new robot_type(get_turf(loc), FALSE, TRUE)
 			if(!O)	return
 
@@ -202,9 +203,10 @@
 			O.invisibility = INVISIBILITY_NONE
 			O.custom_name = created_name
 			O.updatename("Default")
+
 			if(O.protean_shell)
 				O.shell_given_name = created_name
-				O.SetName(O.protean_shell_name())
+				O.SetName(O.ProteanShellName())
 
 			if(M.brainmob)
 				M.brainmob.mind.transfer_to(O)

@@ -256,36 +256,61 @@
 	else
 		to_chat(protie,span_notice("You're completely capped out on [substance]!"))
 
-
 /mob/living/carbon/human
 	var/mob/living/silicon/robot/shell_form = null
 
-/mob/living/carbon/human/proc/nanite_control_shell()
+/mob/living/carbon/human/proc/NaniteControlShell()
 	set name = "Pilot Borg Shell"
 	set desc = "Take control of an unoccupied protean shell within reach."
 	set category = "Abilities.Protean"
 
-	if(!istype(species, /datum/species/protean) || stat || incapacitated() || temporary_form || shell_form)
+	if(!istype(species, /datum/species/protean))
 		return
+
+	if(nano_dead_check(src))
+		to_chat(src, span_warning("You need to be repaired first before you can act!"))
+		return
+
+	if(stat || incapacitated())
+		to_chat(src, span_warning("You must be awake and standing to perform this action!"))
+		return
+
+	if(temporary_form)
+		to_chat(src, span_warning("You need to be in your humanoid form to pilot a shell."))
+		return
+
+	if(shell_form)
+		to_chat(src, span_warning("You are already piloting a shell."))
+		return
+
 	var/list/possible = list()
 	for(var/mob/living/silicon/robot/R as anything in GLOB.available_protean_shells)
-		if(R.protean_shell && !R.deployed && !R.protean_pilot && R.stat != DEAD && Adjacent(R))
+		if(R.protean_shell && !R.deployed && !R.protean_pilot && (R.stat != DEAD) && !isbelly(R.loc) && Adjacent(R))
 			possible += R
+
 	if(!LAZYLEN(possible))
 		to_chat(src, span_warning("No usable shell within reach."))
 		return
+
 	var/mob/living/silicon/robot/R = tgui_input_list(src, "Which shell?", "Shell Choice", possible)
 	if(!R || !Adjacent(R))
 		return
+
 	if(!do_after(src, 3 SECONDS, target = R))
 		return
-	if(R.deployed || R.protean_pilot || R.stat == DEAD)
-		to_chat(src, span_warning("The shell is no longer available."))
+
+	if(R.deployed || R.protean_pilot || R.stat == DEAD || isbelly(R.loc) || !Adjacent(R))
+		to_chat(src, span_warning("It is no longer possible to pilot \the [R]."))
 		return
 
 	stop_pulling()
+	if(pulledby)
+		pulledby.stop_pulling()
 	if(buckled)
 		buckled.unbuckle_mob()
+	if(LAZYLEN(buckled_mobs))
+		for(var/buckledmob in buckled_mobs)
+			riding_datum.force_dismount(buckledmob)
 	if(l_hand)
 		drop_l_hand()
 	if(r_hand)
@@ -295,18 +320,25 @@
 	R.protean_pilot = src
 	R.deployed = TRUE
 	R.SetName("[real_name]")
-	R.ooc_notes = ooc_notes
-	R.ooc_notes_likes = ooc_notes_likes
-	R.ooc_notes_dislikes = ooc_notes_dislikes
+	add_verb(R, /mob/living/silicon/robot/proc/undeploy_act)
+	R.update_icon()
+
+	src.copy_vore_prefs_to_mob(R)
 	R.ooc_notes_favs = ooc_notes_favs
 	R.ooc_notes_maybes = ooc_notes_maybes
 	R.ooc_notes_style = ooc_notes_style
-	add_verb(R, /mob/living/silicon/robot/proc/undeploy_act)
-	R.update_icon()
+
+	R.release_vore_contents(silent = TRUE)
+	QDEL_LIST(R.vore_organs)
+	R.vore_selected = vore_selected
+	vore_selected = null
+	R.mob_belly_transfer(src)
+	soulgem?.transfer_self(R)
+	R.handle_belly_update()
+
 	shell_form = R
 	R.ckey = ckey
 	moveToNullspace()
-
 
 ////
 //  Blob Form

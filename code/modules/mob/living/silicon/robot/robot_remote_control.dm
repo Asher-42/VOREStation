@@ -12,7 +12,7 @@ GLOBAL_LIST_EMPTY(available_protean_shells)
 	var/protean_shell = FALSE
 	var/shell_given_name = ""
 
-/mob/living/silicon/robot/proc/protean_shell_name()
+/mob/living/silicon/robot/proc/ProteanShellName()
 	return shell_given_name || "[modtype] Protean Shell [num2text(ident)]"
 
 // Premade AI shell, for roundstart shells.
@@ -91,8 +91,9 @@ GLOBAL_LIST_EMPTY(available_protean_shells)
 
 /mob/living/silicon/robot/proc/undeploy(message)
 	if(protean_pilot)
-		protean_undeploy(message)
+		ProteanReleaseShell(message)
 		return
+
 	if(!deployed || !mind || !mainframe)
 		return
 //	mainframe.redeploy_action.Grant(mainframe)
@@ -117,20 +118,35 @@ GLOBAL_LIST_EMPTY(available_protean_shells)
 		mainframe.laws.show_laws(mainframe) //Always remind the AI when switching
 	mainframe = null
 
-/mob/living/silicon/robot/proc/protean_undeploy(message)
+/mob/living/silicon/robot/proc/ProteanReleaseShell(message)
 	var/mob/living/carbon/human/H = protean_pilot
 	protean_pilot = null
 	deployed = FALSE
 	remove_verb(src, /mob/living/silicon/robot/proc/undeploy_act)
-	SetName(protean_shell_name())
+	SetName(ProteanShellName())
 	update_icon()
+
 	if(!H || QDELETED(H))
 		ghostize()
 		return
+
 	if(message)
 		to_chat(src, span_notice(message))
+
+	src.copy_vore_prefs_to_mob(H)
 	H.shell_form = null
-	H.forceMove(get_turf(src))
+	if(isbelly(loc))
+		H.forceMove(loc)
+	else
+		H.forceMove(get_turf(src))
+
+	H.vore_selected = vore_selected
+	vore_selected = null
+	H.mob_belly_transfer(src)
+	soulgem?.transfer_self(H)
+	handle_belly_update()
+	H.handle_belly_update()
+
 	if(ckey)
 		H.ckey = ckey
 	if(H.client)
@@ -171,10 +187,12 @@ GLOBAL_LIST_EMPTY(available_protean_shells)
 
 /mob/living/silicon/robot/protean_shell/Initialize(mapload)
 	. = ..()
+
 	laws = new /datum/ai_laws()
 	lawupdate = FALSE
+
 	restrict_modules_to = GLOB.shell_module_types.Copy()
-	SetName(protean_shell_name())
+	SetName(ProteanShellName())
 	GLOB.available_protean_shells |= src
 
 /mob/living/silicon/robot/protean_shell/connect_to_ai(mob/living/silicon/ai/AI)
@@ -191,11 +209,12 @@ GLOBAL_LIST_EMPTY(available_protean_shells)
 
 /mob/living/silicon/robot/protean_shell/death(gibbed)
 	if(protean_pilot)
-		undeploy("Your shell has been destroyed.")
+		ProteanReleaseShell("Your shell has been destroyed.")
 	return ..()
 
 /mob/living/silicon/robot/protean_shell/Destroy()
 	if(protean_pilot)
-		undeploy()
+		ProteanReleaseShell()
+
 	GLOB.available_protean_shells -= src
 	return ..()
