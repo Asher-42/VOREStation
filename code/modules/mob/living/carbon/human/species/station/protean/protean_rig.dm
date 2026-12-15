@@ -32,6 +32,7 @@
 	//ai_interface_path = "RIGSuit_protean"
 	var/assimilated_rig
 	var/can_assimilate_rig = FALSE
+	var/obj/item/rig/protean/StashedHostRig
 
 /obj/item/rig/protean/relaymove(mob/user, direction)
 	if(user.stat || user.stunned)
@@ -61,6 +62,10 @@
 	. = ..()
 
 /obj/item/rig/protean/Destroy()
+	if(StashedHostRig && ismob(loc))
+		var/mob/M = loc
+		M.drop_from_inventory(src)
+	RestoreHostRig()
 	if(myprotean)
 		var/mob/living/carbon/human/P = myprotean
 		if(!ishuman(P) && isprotblob(myprotean))
@@ -474,8 +479,24 @@
 	else
 		unremovable = TRUE //It's like glue! If you put them on your back, YOU can't take them off!
 
+/obj/item/rig/protean/proc/IsOccupied()
+	return myprotean && myprotean.loc == src
+
+/obj/item/rig/protean/proc/RestoreHostRig(mob/living/carbon/human/host)
+	var/obj/item/rig/protean/HostRig = StashedHostRig
+	StashedHostRig = null
+	if(QDELETED(HostRig))
+		return
+	if(!QDELETED(host))
+		if(host.equip_to_slot_if_possible(HostRig, slot_back))
+			HostRig.Moved()
+			return
+	HostRig.forceMove(get_turf(src))
+
 /obj/item/rig/protean/dropped(mob/user, equipping, slot)
 	. = ..()
+	if(StashedHostRig && !equipping)
+		RestoreHostRig(user)
 	if(myprotean && isprotblob(myprotean))
 		var/mob/living/simple_mob/protean_blob/P = myprotean
 		// Only when the rig is now sitting on a turf with the protean still inside so we dont have cam bug, perspective reset didnt work for this.

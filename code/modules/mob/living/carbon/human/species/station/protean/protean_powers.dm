@@ -326,6 +326,9 @@
 	if(nano_dead_check(src))
 		to_chat(protie, span_warning("You need to be repaired first before you can act!"))
 		return
+	if(!forced && !temporary_form && ProtRigWorn())
+		to_chat(protie, span_warning("You cant condense into your module while a fellow protean is latched onto you!"))
+		return
 	to_chat(protie, span_notice("You rapidly condense into your module."))
 	if(forced || do_after(protie, 2 SECONDS, target = src))
 		if(!temporary_form)	//If you're human, force you into blob form before rig'ing
@@ -745,22 +748,22 @@
 			else
 				to_chat(protie, span_warning("You aren't being worn, dummy."))
 			return
+	if(!temporary_form && ProtRigWorn())
+		to_chat(protie, span_warning("You cant latch onto someone while a fellow protean is latched onto you!"))
+		return
 	var/obj/held_item = protie.get_active_hand()
 	if(istype(held_item,/obj/item/grab))
 		var/obj/item/grab/G = held_item
 		if(ishuman(G.affecting))
 			target = G.affecting
-			if(istype(target.species, /datum/species/protean))
-				to_chat(protie, span_danger("You can't latch onto a fellow Protean!"))
-				return
 			if(G.loc == protie && G.state >= GRAB_AGGRESSIVE)
 				protie.visible_message(span_warning("[protie] is attempting to latch onto [target]!"), span_danger("You attempt to latch onto [target]!"))
 				if(do_after(protie, 5 SECONDS, target))
 					if(G.loc == protie && G.state >= GRAB_AGGRESSIVE)
-						target.drop_from_inventory(target.back)
 						protie.visible_message(span_danger("[protie] latched onto [target]!"), span_danger("You latch yourself onto [target]!"))
 						target.Weaken(3)
 						nano_rig_transform(1)
+						ProteanClearHostsBack(target)
 						spawn(5)	//Have to give time for the above proc to resolve
 						//S.OurRig.forceMove(target)
 						target.equip_to_slot(S.OurRig, slot_back)
@@ -773,6 +776,19 @@
 			to_chat(protie, span_warning("You can only latch onto humanoid mobs!"))
 	else
 		to_chat(protie, span_warning("You need to be grabbing a humanoid mob aggressively to latch onto them."))
+
+/mob/living/carbon/human/proc/ProteanClearHostsBack(mob/living/carbon/human/target)
+	var/datum/species/protean/S = species
+	var/obj/item/rig/protean/GuestRig = target.ProtRigWorn()
+	if(GuestRig)
+		target.drop_from_inventory(GuestRig)
+	if(istype(target.species, /datum/species/protean) && istype(target.back, /obj/item/rig/protean))
+		var/obj/item/rig/protean/HostRig = target.back
+		target.drop_from_inventory(HostRig)
+		HostRig.moveToNullspace()
+		S.OurRig.StashedHostRig = HostRig
+		return
+	target.drop_from_inventory(target.back)
 
 /mob/living/carbon/human/proc/nano_assimilate()
 	set name = "Assimilate Host"
@@ -816,6 +832,14 @@
 		if(S.pseudodead)
 			return 1
 	return 0
+
+/mob/living/carbon/human/proc/ProtRigWorn()
+	if(!istype(species, /datum/species/protean))
+		return
+	var/datum/species/protean/S = species
+	var/obj/item/rig/protean/WornRig = back
+	if(istype(WornRig) && WornRig != S.OurRig && WornRig.IsOccupied())
+		return WornRig
 
 /mob/living/carbon/human/proc/nano_set_dead(num)
 	if(istype(src.species, /datum/species/protean))
