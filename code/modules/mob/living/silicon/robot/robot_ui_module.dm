@@ -56,7 +56,7 @@
 						whitelisted += module_name
 	data["possible_modules"] = modules
 	data["whitelisted_modules"] = whitelisted
-	data["mind_name"] = R.mind ? R.mind.name : R.real_name
+	data["mind_name"] = R.mind.name
 	data["theme"] = R.get_ui_theme()
 
 	return data
@@ -114,6 +114,8 @@
 				return FALSE
 			var/new_module = params["value"]
 			if(!(new_module in GLOB.robot_modules))
+				return FALSE
+			if(LAZYLEN(R.restrict_modules_to) && !(new_module in R.restrict_modules_to))
 				return FALSE
 			if(!is_borg_whitelisted(R, new_module))
 				return FALSE

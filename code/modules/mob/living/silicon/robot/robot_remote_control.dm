@@ -1,19 +1,34 @@
 // This file holds things required for remote borg control by an AI.
 
 GLOBAL_LIST_EMPTY(available_ai_shells)
-GLOBAL_LIST_EMPTY(available_protean_shells)
+GLOBAL_LIST_EMPTY(AvailableProteanShells)
+GLOBAL_LIST_INIT(ProteanShellDepartmentModules, list(
+	DEPARTMENT_COMMAND = list("Command"),
+	DEPARTMENT_SECURITY = list("Security"),
+	DEPARTMENT_ENGINEERING = list("Engineering"),
+	DEPARTMENT_MEDICAL = list("Surgeon", "Crisis"),
+	DEPARTMENT_RESEARCH = list("Research"),
+	DEPARTMENT_CARGO = list("Miner"),
+	DEPARTMENT_CIVILIAN = list("Standard", "Service", "Janitor", "Clown", "Clerical")
+))
 
 /mob/living/silicon/robot
 	var/shell = FALSE
 	var/deployed = FALSE
 	var/mob/living/silicon/ai/mainframe = null
 	var/first_transfer = TRUE
-	var/mob/living/carbon/human/protean_pilot = null
-	var/protean_shell = FALSE
-	var/shell_given_name = ""
+	var/mob/living/carbon/human/PilotedShellProteansBody = null
+	var/ProteanShell = FALSE
+	var/ShellGivenName = ""
 
 /mob/living/silicon/robot/proc/ProteanShellName()
-	return shell_given_name || "[modtype] Protean Shell [num2text(ident)]"
+	return ShellGivenName || "[modtype] Protean Shell [num2text(ident)]"
+
+/mob/living/silicon/robot/proc/ProteanShellAccess()
+	if(!PilotedShellProteansBody)
+		return list()
+	var/datum/job/J = SSjob.get_job(mind?.assigned_role)
+	return J ? J.get_access() : list()
 
 // Premade AI shell, for roundstart shells.
 /mob/living/silicon/robot/ai_shell/Initialize(mapload)
@@ -90,7 +105,10 @@ GLOBAL_LIST_EMPTY(available_protean_shells)
 	return
 
 /mob/living/silicon/robot/proc/undeploy(message)
-	if(protean_pilot)
+	if(PilotedShellProteansBody)
+		if(prey_controlled)
+			to_chat(src, span_warning("You need to hand control back with Restore Control before releasing this shell."))
+			return
 		ProteanReleaseShell(message)
 		return
 
@@ -119,9 +137,10 @@ GLOBAL_LIST_EMPTY(available_protean_shells)
 	mainframe = null
 
 /mob/living/silicon/robot/proc/ProteanReleaseShell(message)
-	var/mob/living/carbon/human/H = protean_pilot
-	protean_pilot = null
+	var/mob/living/carbon/human/H = PilotedShellProteansBody
+	PilotedShellProteansBody = null
 	deployed = FALSE
+	idcard.access = ProteanShellAccess()
 	remove_verb(src, /mob/living/silicon/robot/proc/undeploy_act)
 	SetName(ProteanShellName())
 	update_icon()
@@ -130,11 +149,8 @@ GLOBAL_LIST_EMPTY(available_protean_shells)
 		ghostize()
 		return
 
-	if(message)
-		to_chat(src, span_notice(message))
-
 	src.copy_vore_prefs_to_mob(H)
-	H.shell_form = null
+	H.ProteansPilotedShell = null
 	if(isbelly(loc))
 		H.forceMove(loc)
 	else
@@ -147,8 +163,32 @@ GLOBAL_LIST_EMPTY(available_protean_shells)
 	handle_belly_update()
 	H.handle_belly_update()
 
-	if(ckey)
-		H.ckey = ckey
+	var/mob/living/dominated_brain/pilot_brain
+	for(var/mob/living/dominated_brain/db in src)
+		if(prey_controlled && db.ckey == db.pred_ckey)
+			pilot_brain = db
+		db.forceMove(H)
+		db.UnregisterSignal(src, COMSIG_QDELETING)
+		db.pred_body = H
+		db.lets_register_our_signals()
+	absorb_langs()
+	H.absorb_langs()
+
+	if(prey_controlled)
+		prey_controlled = FALSE
+		remove_verb(src, /mob/proc/release_predator)
+		if(!pilot_brain)
+			return
+		to_chat(src, span_warning("You lose control of \the [src] as its pilot returns to their body."))
+		if(mind)
+			mind.active = FALSE
+
+	if(mind)
+		mind.transfer_to(H)
+	pilot_brain?.restore_control(FALSE)
+
+	if(message)
+		to_chat(H, span_notice(message))
 	if(H.client)
 		H.reset_perspective()
 
@@ -181,40 +221,72 @@ GLOBAL_LIST_EMPTY(available_protean_shells)
 		new /mob/living/silicon/robot/ai_shell(get_turf(src))
 	return ..()
 
-/mob/living/silicon/robot/protean_shell
-	protean_shell = TRUE
+/mob/living/silicon/robot/ProteanShell
+	ProteanShell = TRUE
 	scrambledcodes = TRUE
 
-/mob/living/silicon/robot/protean_shell/Initialize(mapload)
+/mob/living/silicon/robot/ProteanShell/Initialize(mapload)
 	. = ..()
 
 	laws = new /datum/ai_laws()
 	lawupdate = FALSE
 
-	restrict_modules_to = GLOB.shell_module_types.Copy()
 	SetName(ProteanShellName())
-	GLOB.available_protean_shells |= src
+	GLOB.AvailableProteanShells |= src
 
-/mob/living/silicon/robot/protean_shell/connect_to_ai(mob/living/silicon/ai/AI)
+/mob/living/silicon/robot/ProteanShell/init_id(idcard_type)
+	. = ..()
+	if(idcard)
+		idcard.access = ProteanShellAccess()
+
+/mob/living/silicon/robot/ProteanShell/connect_to_ai(mob/living/silicon/ai/AI)
 	return
 
-/mob/living/silicon/robot/protean_shell/post_mmi_setup()
+/mob/living/silicon/robot/ProteanShell/post_mmi_setup()
 	playsound(src, 'sound/machines/twobeep.ogg', 50, 0)
 
-/mob/living/silicon/robot/protean_shell/show_laws(everyone = 0)
+/mob/living/silicon/robot/ProteanShell/show_laws(everyone = 0)
 	if(!laws || !LAZYLEN(laws.all_laws()))
 		to_chat(src, span_notice("You are a protean piloting a shell. You have no laws."))
 		return
 	..()
 
-/mob/living/silicon/robot/protean_shell/death(gibbed)
-	if(protean_pilot)
+/mob/living/silicon/robot/ProteanShell/emag_act(remaining_charges, mob/user)
+	if(!opened)
+		return ..()
+
+	to_chat(user, span_warning("\The [src] has no law interface for the emag to override."))
+
+/mob/living/silicon/robot/ProteanShell/Login()
+	. = ..()
+	if(PilotedShellProteansBody && !deployed)
+		deployed = TRUE
+		update_icon()
+
+/mob/living/silicon/robot/ProteanShell/mind_initialize()
+	var/ProteanStashedJob = mind?.assigned_role
+	. = ..()
+	if(PilotedShellProteansBody && ProteanStashedJob)
+		mind.assigned_role = ProteanStashedJob
+
+/mob/living/silicon/robot/ProteanShell/ghostize(can_reenter_corpse = 1, aghost = FALSE)
+	. = ..()
+	if(!. || !PilotedShellProteansBody)
+		return
+
+	deployed = FALSE
+	resting = TRUE
+	lights_on = FALSE
+	update_icon()
+
+/mob/living/silicon/robot/ProteanShell/death(gibbed)
+	if(PilotedShellProteansBody)
 		ProteanReleaseShell("Your shell has been destroyed.")
 	return ..()
 
-/mob/living/silicon/robot/protean_shell/Destroy()
-	if(protean_pilot)
+/mob/living/silicon/robot/ProteanShell/Destroy()
+	if(PilotedShellProteansBody)
 		ProteanReleaseShell()
 
-	GLOB.available_protean_shells -= src
+	GLOB.AvailableProteanShells -= src
 	return ..()

@@ -257,15 +257,26 @@
 		to_chat(protie,span_notice("You're completely capped out on [substance]!"))
 
 /mob/living/carbon/human
-	var/mob/living/silicon/robot/shell_form = null
+	var/mob/living/silicon/robot/ProteansPilotedShell = null
+
+/mob/living/carbon/human/proc/ProteanShellModules()
+	var/datum/job/J = SSjob.get_job(mind?.assigned_role)
+	var/list/modules = list()
+	if(J)
+		for(var/department in J.departments)
+			var/list/department_modules = GLOB.ProteanShellDepartmentModules[department]
+			if(department_modules)
+				modules |= department_modules
+
+	if(!LAZYLEN(modules))
+		modules += "Standard"
+
+	return modules
 
 /mob/living/carbon/human/proc/NaniteControlShell()
 	set name = "Pilot Borg Shell"
 	set desc = "Take control of an unoccupied protean shell within reach."
 	set category = "Abilities.Protean"
-
-	if(!istype(species, /datum/species/protean))
-		return
 
 	if(nano_dead_check(src))
 		to_chat(src, span_warning("You need to be repaired first before you can act!"))
@@ -279,14 +290,28 @@
 		to_chat(src, span_warning("You need to be in your humanoid form to pilot a shell."))
 		return
 
-	if(shell_form)
+	if(ProteansPilotedShell)
 		to_chat(src, span_warning("You are already piloting a shell."))
 		return
 
+	if(prey_controlled)
+		to_chat(src, span_warning("You cannot pilot a shell while you are in control of someone else's body."))
+		return
+
+	var/list/allowed_modules = ProteanShellModules()
+
 	var/list/possible = list()
-	for(var/mob/living/silicon/robot/R as anything in GLOB.available_protean_shells)
-		if(R.protean_shell && !R.deployed && !R.protean_pilot && (R.stat != DEAD) && !isbelly(R.loc) && Adjacent(R))
+	var/wrong_module = FALSE
+	for(var/mob/living/silicon/robot/R as anything in GLOB.AvailableProteanShells)
+		if(!R.PilotedShellProteansBody && (R.stat != DEAD) && !isbelly(R.loc) && Adjacent(R))
+			if(R.module && !(R.modtype in allowed_modules))
+				wrong_module = TRUE
+				continue
 			possible += R
+
+	if(!LAZYLEN(possible) && wrong_module)
+		to_chat(src, span_warning("That shell is set up for another job. It needs a module reset before you can pilot it."))
+		return
 
 	if(!LAZYLEN(possible))
 		to_chat(src, span_warning("No usable shell within reach."))
@@ -299,7 +324,7 @@
 	if(!do_after(src, 3 SECONDS, target = R))
 		return
 
-	if(R.deployed || R.protean_pilot || R.stat == DEAD || isbelly(R.loc) || !Adjacent(R))
+	if(!mind || prey_controlled || R.PilotedShellProteansBody || R.stat == DEAD || isbelly(R.loc) || !Adjacent(R))
 		to_chat(src, span_warning("It is no longer possible to pilot \the [R]."))
 		return
 
@@ -317,9 +342,10 @@
 		drop_r_hand()
 	remove_micros(src, src)
 
-	R.protean_pilot = src
+	R.PilotedShellProteansBody = src
 	R.deployed = TRUE
-	R.SetName("[real_name]")
+	R.restrict_modules_to = allowed_modules
+	R.SetName(real_name)
 	add_verb(R, /mob/living/silicon/robot/proc/undeploy_act)
 	R.update_icon()
 
@@ -336,8 +362,16 @@
 	soulgem?.transfer_self(R)
 	R.handle_belly_update()
 
-	shell_form = R
-	R.ckey = ckey
+	for(var/mob/living/dominated_brain/db in src)
+		db.forceMove(R)
+		db.UnregisterSignal(src, COMSIG_QDELETING)
+		db.pred_body = R
+		db.lets_register_our_signals()
+	R.absorb_langs()
+
+	ProteansPilotedShell = R
+	mind.transfer_to(R)
+	R.idcard.access = R.ProteanShellAccess()
 	moveToNullspace()
 
 ////

@@ -191,7 +191,7 @@
 
 			var/robot_type = /mob/living/silicon/robot
 			if(istype(W, /obj/item/mmi/inert/protean_remote))
-				robot_type = /mob/living/silicon/robot/protean_shell
+				robot_type = /mob/living/silicon/robot/ProteanShell
 
 			var/mob/living/silicon/robot/O = new robot_type(get_turf(loc), FALSE, TRUE)
 			if(!O)	return
@@ -204,8 +204,8 @@
 			O.custom_name = created_name
 			O.updatename("Default")
 
-			if(O.protean_shell)
-				O.shell_given_name = created_name
+			if(O.ProteanShell)
+				O.ShellGivenName = created_name
 				O.SetName(O.ProteanShellName())
 
 			if(M.brainmob)
