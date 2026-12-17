@@ -1042,7 +1042,8 @@
 
 #undef PER_LIMB_STEEL_COST
 
-/mob/living/carbon/human/proc/chest_transparency_toggle()
+//going to redo this later in TGUI under regular abilities and or trait later, but for now il just polish this
+/mob/living/carbon/human/proc/ChestTtransparencyToggle()
 	set name = "transparency toggle (chest only)"
 	set category = "Abilities.Protean"
 	if(stat || world.time < last_special)
@@ -1056,14 +1057,14 @@
 	update_icons_body()
 	update_hair()
 
-/obj/effect/protean_ability/chest_transparency
-	ability_name = "body transparency toggle (All but head)"
+/obj/effect/protean_ability/ChestTransparency
+	ability_name = "body transparency toggle (Except head)"
 	desc = "Makes everything but your head transparent!"
 	icon = 'icons/obj/slimeborg/slimecore.dmi'
 	icon_state = "core"
-	to_call = /mob/living/carbon/human/proc/chest_transparency_toggle
+	to_call = /mob/living/carbon/human/proc/ChestTtransparencyToggle
 
-/mob/living/carbon/human/proc/transparency_toggle()
+/mob/living/carbon/human/proc/TransparencyToggle()
 	set name = "Toggle Transparency"
 	set category = "Abilities.Protean"
 	if(stat || world.time < last_special)
@@ -1076,12 +1077,12 @@
 	update_icons_body()
 	update_hair()
 
-/obj/effect/protean_ability/transparency_for_entire_body
+/obj/effect/protean_ability/TransparencyForEntireBody
 	ability_name = "Toggle Transparency"
 	desc = "transparency toggle for your entire body"
 	icon = 'icons/obj/slimeborg/slimecore.dmi'
 	icon_state = "core"
-	to_call = /mob/living/carbon/human/proc/transparency_toggle
+	to_call = /mob/living/carbon/human/proc/TransparencyToggle
 
 /obj/effect/protean_ability/absorb_implant
 	ability_name = "Absorb Implant"
