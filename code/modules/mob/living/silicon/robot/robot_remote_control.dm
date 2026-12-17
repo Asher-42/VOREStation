@@ -280,7 +280,7 @@ GLOBAL_LIST_INIT(ProteanShellDepartmentModules, list(
 	update_icon()
 
 /mob/living/silicon/robot/ProteanShell/death(gibbed)
-	if(PilotedShellProteansBody && !prey_controlled)
+	if(PilotedShellProteansBody && !prey_controlled && stat != DEAD)
 		ProteanReleaseShell("Your shell has been destroyed.")
 
 	return ..()
