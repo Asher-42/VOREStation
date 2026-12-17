@@ -292,7 +292,7 @@
 	name = "Protean Remote Interface"
 	id = "mmi_protean_shell"
 	build_type = PROTOLATHE | PROSFAB
-	build_path = /obj/item/mmi/inert/protean_remote
+	build_path = /obj/item/mmi/inert/ProteanShellMMI
 	category = list(
 		RND_CATEGORY_MECHFAB_CYBORG + RND_SUBCATEGORY_MECHFAB_CONTROL_INTERFACES
 	)

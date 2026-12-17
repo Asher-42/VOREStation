@@ -189,11 +189,11 @@
 					to_chat(user, span_warning("This [W] does not seem to fit."))
 					return
 
-			var/robot_type = /mob/living/silicon/robot
-			if(istype(W, /obj/item/mmi/inert/protean_remote))
-				robot_type = /mob/living/silicon/robot/ProteanShell
+			var/RobotType = /mob/living/silicon/robot
+			if(istype(W, /obj/item/mmi/inert/ProteanShellMMI))
+				RobotType = /mob/living/silicon/robot/ProteanShell
 
-			var/mob/living/silicon/robot/O = new robot_type(get_turf(loc), FALSE, TRUE)
+			var/mob/living/silicon/robot/O = new RobotType(get_turf(loc), FALSE, TRUE)
 			if(!O)	return
 
 			user.drop_item()

@@ -352,7 +352,7 @@
 // This type shouldn't care about brainmobs.
 /obj/item/mmi/inert
 
-/obj/item/mmi/inert/protean_remote
+/obj/item/mmi/inert/ProteanShellMMI
 	name = "protean remote interface"
 	desc = "A sophisticated board which allows a protean to pilot a synthetic chassis with their nanites."
 	icon = 'icons/obj/module.dmi'

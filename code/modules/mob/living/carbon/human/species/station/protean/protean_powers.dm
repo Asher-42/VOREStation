@@ -261,17 +261,18 @@
 
 /mob/living/carbon/human/proc/ProteanShellModules()
 	var/datum/job/J = SSjob.get_job(mind?.assigned_role)
-	var/list/modules = list()
+	var/list/Modules = list()
+
 	if(J)
-		for(var/department in J.departments)
-			var/list/department_modules = GLOB.ProteanShellDepartmentModules[department]
-			if(department_modules)
-				modules |= department_modules
+		for(var/Department in J.departments)
+			var/list/DepartmentModules = GLOB.ProteanShellDepartmentModules[Department]
+			if(DepartmentModules)
+				Modules |= DepartmentModules
 
-	if(!LAZYLEN(modules))
-		modules += "Standard"
+	if(!LAZYLEN(Modules))
+		Modules += "Standard"
 
-	return modules
+	return Modules
 
 /mob/living/carbon/human/proc/NaniteControlShell()
 	set name = "Pilot Borg Shell"
@@ -298,26 +299,26 @@
 		to_chat(src, span_warning("You cannot pilot a shell while you are in control of someone else's body."))
 		return
 
-	var/list/allowed_modules = ProteanShellModules()
+	var/list/AllowedModules = ProteanShellModules()
+	var/list/UsableShells = list()
+	var/WrongModule = FALSE
 
-	var/list/possible = list()
-	var/wrong_module = FALSE
 	for(var/mob/living/silicon/robot/R as anything in GLOB.AvailableProteanShells)
-		if(!R.PilotedShellProteansBody && (R.stat != DEAD) && !isbelly(R.loc) && Adjacent(R))
-			if(R.module && !(R.modtype in allowed_modules))
-				wrong_module = TRUE
+		if(!R.PilotedShellProteansBody && R.stat != DEAD && !isbelly(R.loc) && Adjacent(R))
+			if(R.module && !(R.modtype in AllowedModules))
+				WrongModule = TRUE
 				continue
-			possible += R
+			UsableShells += R
 
-	if(!LAZYLEN(possible) && wrong_module)
+	if(!LAZYLEN(UsableShells) && WrongModule)
 		to_chat(src, span_warning("That shell is set up for another job. It needs a module reset before you can pilot it."))
 		return
 
-	if(!LAZYLEN(possible))
+	if(!LAZYLEN(UsableShells))
 		to_chat(src, span_warning("No usable shell within reach."))
 		return
 
-	var/mob/living/silicon/robot/R = tgui_input_list(src, "Which shell?", "Shell Choice", possible)
+	var/mob/living/silicon/robot/R = tgui_input_list(src, "Which shell?", "Shell Choice", UsableShells)
 	if(!R || !Adjacent(R))
 		return
 
@@ -331,11 +332,13 @@
 	stop_pulling()
 	if(pulledby)
 		pulledby.stop_pulling()
+
 	if(buckled)
 		buckled.unbuckle_mob()
 	if(LAZYLEN(buckled_mobs))
-		for(var/buckledmob in buckled_mobs)
-			riding_datum.force_dismount(buckledmob)
+		for(var/BuckledMob in buckled_mobs)
+			riding_datum.force_dismount(BuckledMob)
+
 	if(l_hand)
 		drop_l_hand()
 	if(r_hand)
@@ -344,7 +347,7 @@
 
 	R.PilotedShellProteansBody = src
 	R.deployed = TRUE
-	R.restrict_modules_to = allowed_modules
+	R.restrict_modules_to = AllowedModules
 	R.SetName(real_name)
 	add_verb(R, /mob/living/silicon/robot/proc/undeploy_act)
 	R.update_icon()
@@ -362,11 +365,12 @@
 	soulgem?.transfer_self(R)
 	R.handle_belly_update()
 
-	for(var/mob/living/dominated_brain/db in src)
-		db.forceMove(R)
-		db.UnregisterSignal(src, COMSIG_QDELETING)
-		db.pred_body = R
-		db.lets_register_our_signals()
+	for(var/mob/living/dominated_brain/ProteanTempBrain in src)
+		ProteanTempBrain.forceMove(R)
+		ProteanTempBrain.UnregisterSignal(src, COMSIG_QDELETING)
+		ProteanTempBrain.pred_body = R
+		ProteanTempBrain.lets_register_our_signals()
+
 	R.absorb_langs()
 
 	ProteansPilotedShell = R

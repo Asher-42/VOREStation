@@ -1,6 +1,7 @@
 // This file holds things required for remote borg control by an AI.
 
 GLOBAL_LIST_EMPTY(available_ai_shells)
+
 GLOBAL_LIST_EMPTY(AvailableProteanShells)
 GLOBAL_LIST_INIT(ProteanShellDepartmentModules, list(
 	DEPARTMENT_COMMAND = list("Command"),
@@ -17,6 +18,7 @@ GLOBAL_LIST_INIT(ProteanShellDepartmentModules, list(
 	var/deployed = FALSE
 	var/mob/living/silicon/ai/mainframe = null
 	var/first_transfer = TRUE
+
 	var/mob/living/carbon/human/PilotedShellProteansBody = null
 	var/ProteanShell = FALSE
 	var/ShellGivenName = ""
@@ -27,6 +29,7 @@ GLOBAL_LIST_INIT(ProteanShellDepartmentModules, list(
 /mob/living/silicon/robot/proc/ProteanShellAccess()
 	if(!PilotedShellProteansBody)
 		return list()
+
 	var/datum/job/J = SSjob.get_job(mind?.assigned_role)
 	return J ? J.get_access() : list()
 
@@ -107,8 +110,13 @@ GLOBAL_LIST_INIT(ProteanShellDepartmentModules, list(
 /mob/living/silicon/robot/proc/undeploy(message)
 	if(PilotedShellProteansBody)
 		if(prey_controlled)
-			to_chat(src, span_warning("You need to hand control back with Restore Control before releasing this shell."))
+			to_chat(src, span_warning("You need to hand control back with -Restore Control- before releasing this shell."))
 			return
+
+		if(stat == DEAD)
+			to_chat(src, span_warning("The shell needs to be repaired before you can release control."))
+			return
+
 		ProteanReleaseShell(message)
 		return
 
@@ -136,9 +144,10 @@ GLOBAL_LIST_INIT(ProteanShellDepartmentModules, list(
 		mainframe.laws.show_laws(mainframe) //Always remind the AI when switching
 	mainframe = null
 
-/mob/living/silicon/robot/proc/ProteanReleaseShell(message)
+/mob/living/silicon/robot/proc/ProteanReleaseShell(PShellMessage)
 	var/mob/living/carbon/human/H = PilotedShellProteansBody
 	PilotedShellProteansBody = null
+
 	deployed = FALSE
 	idcard.access = ProteanShellAccess()
 	remove_verb(src, /mob/living/silicon/robot/proc/undeploy_act)
@@ -151,6 +160,7 @@ GLOBAL_LIST_INIT(ProteanShellDepartmentModules, list(
 
 	src.copy_vore_prefs_to_mob(H)
 	H.ProteansPilotedShell = null
+
 	if(isbelly(loc))
 		H.forceMove(loc)
 	else
@@ -163,32 +173,21 @@ GLOBAL_LIST_INIT(ProteanShellDepartmentModules, list(
 	handle_belly_update()
 	H.handle_belly_update()
 
-	var/mob/living/dominated_brain/pilot_brain
-	for(var/mob/living/dominated_brain/db in src)
-		if(prey_controlled && db.ckey == db.pred_ckey)
-			pilot_brain = db
-		db.forceMove(H)
-		db.UnregisterSignal(src, COMSIG_QDELETING)
-		db.pred_body = H
-		db.lets_register_our_signals()
+	for(var/mob/living/dominated_brain/ProteanTempBrain in src)
+		ProteanTempBrain.forceMove(H)
+		ProteanTempBrain.UnregisterSignal(src, COMSIG_QDELETING)
+		ProteanTempBrain.pred_body = H
+		ProteanTempBrain.lets_register_our_signals()
+
 	absorb_langs()
 	H.absorb_langs()
 
-	if(prey_controlled)
-		prey_controlled = FALSE
-		remove_verb(src, /mob/proc/release_predator)
-		if(!pilot_brain)
-			return
-		to_chat(src, span_warning("You lose control of \the [src] as its pilot returns to their body."))
-		if(mind)
-			mind.active = FALSE
-
 	if(mind)
 		mind.transfer_to(H)
-	pilot_brain?.restore_control(FALSE)
 
-	if(message)
-		to_chat(H, span_notice(message))
+	if(PShellMessage)
+		to_chat(H, span_notice(PShellMessage))
+
 	if(H.client)
 		H.reset_perspective()
 
@@ -249,6 +248,7 @@ GLOBAL_LIST_INIT(ProteanShellDepartmentModules, list(
 	if(!laws || !LAZYLEN(laws.all_laws()))
 		to_chat(src, span_notice("You are a protean piloting a shell. You have no laws."))
 		return
+
 	..()
 
 /mob/living/silicon/robot/ProteanShell/emag_act(remaining_charges, mob/user)
@@ -280,12 +280,13 @@ GLOBAL_LIST_INIT(ProteanShellDepartmentModules, list(
 	update_icon()
 
 /mob/living/silicon/robot/ProteanShell/death(gibbed)
-	if(PilotedShellProteansBody)
+	if(PilotedShellProteansBody && !prey_controlled)
 		ProteanReleaseShell("Your shell has been destroyed.")
+
 	return ..()
 
 /mob/living/silicon/robot/ProteanShell/Destroy()
-	if(PilotedShellProteansBody)
+	if(PilotedShellProteansBody && !prey_controlled)
 		ProteanReleaseShell()
 
 	GLOB.AvailableProteanShells -= src
