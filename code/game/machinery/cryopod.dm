@@ -337,6 +337,12 @@
 		if(istype(M, type))
 			return 0
 
+	if(isrobot(M))
+		var/mob/living/silicon/robot/R = M
+		if(R.PilotedShellProteansBody)
+			to_chat(R, span_warning("You need to release control of your shell before entering \the [src]."))
+			return 0
+
 	return 1
 
 //Lifted from Unity stasis.dm and refactored. ~Zuhayr

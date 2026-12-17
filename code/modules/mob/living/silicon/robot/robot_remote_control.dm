@@ -2,11 +2,36 @@
 
 GLOBAL_LIST_EMPTY(available_ai_shells)
 
+GLOBAL_LIST_EMPTY(AvailableProteanShells)
+GLOBAL_LIST_INIT(ProteanDepartmentShells, list(
+	DEPARTMENT_COMMAND = list("Command"),
+	DEPARTMENT_SECURITY = list("Security"),
+	DEPARTMENT_ENGINEERING = list("Engineering"),
+	DEPARTMENT_MEDICAL = list("Surgeon", "Crisis"),
+	DEPARTMENT_RESEARCH = list("Research"),
+	DEPARTMENT_CARGO = list("Miner"),
+	DEPARTMENT_CIVILIAN = list("Standard", "Service", "Janitor", "Clown", "Clerical")
+))
+
 /mob/living/silicon/robot
 	var/shell = FALSE
 	var/deployed = FALSE
 	var/mob/living/silicon/ai/mainframe = null
 	var/first_transfer = TRUE
+
+	var/mob/living/carbon/human/PilotedShellProteansBody = null
+	var/ProteanShell = FALSE
+	var/ShellGivenName = ""
+
+/mob/living/silicon/robot/proc/ProteanShellName()
+	return ShellGivenName || "[modtype] Protean Shell [num2text(ident)]"
+
+/mob/living/silicon/robot/proc/ProteanShellAccess()
+	if(!PilotedShellProteansBody)
+		return list()
+
+	var/datum/job/J = SSjob.get_job(mind?.assigned_role)
+	return J ? J.get_access() : list()
 
 // Premade AI shell, for roundstart shells.
 /mob/living/silicon/robot/ai_shell/Initialize(mapload)
@@ -83,6 +108,18 @@ GLOBAL_LIST_EMPTY(available_ai_shells)
 	return
 
 /mob/living/silicon/robot/proc/undeploy(message)
+	if(PilotedShellProteansBody)
+		if(prey_controlled)
+			to_chat(src, span_warning("You need to hand control back with -Restore Control- before releasing this shell."))
+			return
+
+		if(stat == DEAD)
+			to_chat(src, span_warning("The shell needs to be repaired before you can release control."))
+			return
+
+		ProteanReleaseShell(message)
+		return
+
 	if(!deployed || !mind || !mainframe)
 		return
 //	mainframe.redeploy_action.Grant(mainframe)
@@ -106,6 +143,53 @@ GLOBAL_LIST_EMPTY(available_ai_shells)
 	if(mainframe.laws)
 		mainframe.laws.show_laws(mainframe) //Always remind the AI when switching
 	mainframe = null
+
+/mob/living/silicon/robot/proc/ProteanReleaseShell(PShellMessage)
+	var/mob/living/carbon/human/H = PilotedShellProteansBody
+	PilotedShellProteansBody = null
+
+	deployed = FALSE
+	idcard.access = ProteanShellAccess()
+	remove_verb(src, /mob/living/silicon/robot/proc/undeploy_act)
+	SetName(ProteanShellName())
+	update_icon()
+
+	if(!H || QDELETED(H))
+		ghostize()
+		return
+
+	src.copy_vore_prefs_to_mob(H)
+	H.ProteansPilotedShell = null
+
+	if(isbelly(loc))
+		H.forceMove(loc)
+	else
+		H.forceMove(get_turf(src))
+
+	H.vore_selected = vore_selected
+	vore_selected = null
+	H.mob_belly_transfer(src)
+	soulgem?.transfer_self(H)
+	handle_belly_update()
+	H.handle_belly_update()
+
+	for(var/mob/living/dominated_brain/ProteanTempBrain in src)
+		ProteanTempBrain.forceMove(H)
+		ProteanTempBrain.UnregisterSignal(src, COMSIG_QDELETING)
+		ProteanTempBrain.pred_body = H
+		ProteanTempBrain.lets_register_our_signals()
+
+	absorb_langs()
+	H.absorb_langs()
+
+	if(mind)
+		mind.transfer_to(H)
+
+	if(PShellMessage)
+		to_chat(H, span_notice(PShellMessage))
+
+	if(H.client)
+		H.reset_perspective()
 
 /mob/living/silicon/robot/proc/undeploy_act()
 	set name = "Release Control"
@@ -134,4 +218,76 @@ GLOBAL_LIST_EMPTY(available_ai_shells)
 /obj/effect/landmark/free_ai_shell/Initialize(mapload)
 	if(CONFIG_GET(flag/allow_ai_shells) && CONFIG_GET(flag/give_free_ai_shell))
 		new /mob/living/silicon/robot/ai_shell(get_turf(src))
+	return ..()
+
+/mob/living/silicon/robot/ProteanShell
+	ProteanShell = TRUE
+	scrambledcodes = TRUE
+
+/mob/living/silicon/robot/ProteanShell/Initialize(mapload)
+	. = ..()
+
+	laws = new /datum/ai_laws()
+	lawupdate = FALSE
+
+	SetName(ProteanShellName())
+	GLOB.AvailableProteanShells |= src
+
+/mob/living/silicon/robot/ProteanShell/init_id(idcard_type)
+	. = ..()
+	if(idcard)
+		idcard.access = ProteanShellAccess()
+
+/mob/living/silicon/robot/ProteanShell/connect_to_ai(mob/living/silicon/ai/AI)
+	return
+
+/mob/living/silicon/robot/ProteanShell/post_mmi_setup()
+	playsound(src, 'sound/machines/twobeep.ogg', 50, 0)
+
+/mob/living/silicon/robot/ProteanShell/show_laws(everyone = 0)
+	if(!laws || !LAZYLEN(laws.all_laws()))
+		to_chat(src, span_notice("You are a protean piloting a shell. You have no laws."))
+		return
+
+	..()
+
+/mob/living/silicon/robot/ProteanShell/emag_act(remaining_charges, mob/user)
+	if(!opened)
+		return ..()
+
+	to_chat(user, span_warning("\The [src] has no law interface for the emag to override."))
+
+/mob/living/silicon/robot/ProteanShell/Login()
+	. = ..()
+	if(PilotedShellProteansBody && !deployed)
+		deployed = TRUE
+		update_icon()
+
+/mob/living/silicon/robot/ProteanShell/mind_initialize()
+	var/ProteanStashedJob = mind?.assigned_role
+	. = ..()
+	if(PilotedShellProteansBody && ProteanStashedJob)
+		mind.assigned_role = ProteanStashedJob
+
+/mob/living/silicon/robot/ProteanShell/ghostize(can_reenter_corpse = 1, aghost = FALSE)
+	. = ..()
+	if(!. || !PilotedShellProteansBody)
+		return
+
+	deployed = FALSE
+	resting = TRUE
+	lights_on = FALSE
+	update_icon()
+
+/mob/living/silicon/robot/ProteanShell/death(gibbed)
+	if(PilotedShellProteansBody && !prey_controlled && stat != DEAD)
+		ProteanReleaseShell("Your shell has been destroyed.")
+
+	return ..()
+
+/mob/living/silicon/robot/ProteanShell/Destroy()
+	if(PilotedShellProteansBody && !prey_controlled)
+		ProteanReleaseShell()
+
+	GLOB.AvailableProteanShells -= src
 	return ..()
