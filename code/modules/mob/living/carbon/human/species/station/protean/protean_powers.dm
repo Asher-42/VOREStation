@@ -838,7 +838,7 @@
 		return
 	var/datum/species/protean/S = species
 	var/obj/item/rig/protean/WornRig = back
-	if(istype(WornRig) && WornRig != S.OurRig && WornRig.IsOccupied())
+	if(istype(WornRig) && WornRig != S.OurRig && WornRig.myprotean != src)
 		return WornRig
 
 /mob/living/carbon/human/proc/nano_set_dead(num)

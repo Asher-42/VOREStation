@@ -479,9 +479,6 @@
 	else
 		unremovable = TRUE //It's like glue! If you put them on your back, YOU can't take them off!
 
-/obj/item/rig/protean/proc/IsOccupied()
-	return myprotean && myprotean.loc == src
-
 /obj/item/rig/protean/proc/RestoreHostRig(mob/living/carbon/human/host)
 	var/obj/item/rig/protean/HostRig = StashedHostRig
 	StashedHostRig = null
@@ -491,7 +488,7 @@
 		if(host.equip_to_slot_if_possible(HostRig, slot_back))
 			HostRig.Moved()
 			return
-	HostRig.forceMove(get_turf(src))
+	HostRig.forceMove(drop_location())
 
 /obj/item/rig/protean/dropped(mob/user, equipping, slot)
 	. = ..()
