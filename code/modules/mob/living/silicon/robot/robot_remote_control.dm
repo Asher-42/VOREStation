@@ -30,8 +30,7 @@ GLOBAL_LIST_INIT(ProteanDepartmentShells, list(
 	if(!PilotedShellProteansBody)
 		return list()
 
-	var/datum/job/J = SSjob.get_job(mind?.assigned_role)
-	return J ? J.get_access() : list()
+	return PilotedShellProteansBody.GetAccess() || list()
 
 // Premade AI shell, for roundstart shells.
 /mob/living/silicon/robot/ai_shell/Initialize(mapload)
@@ -223,6 +222,7 @@ GLOBAL_LIST_INIT(ProteanDepartmentShells, list(
 /mob/living/silicon/robot/ProteanShell
 	ProteanShell = TRUE
 	scrambledcodes = TRUE
+	var/ShellLawsAllowed = FALSE
 
 /mob/living/silicon/robot/ProteanShell/Initialize(mapload)
 	. = ..()
@@ -238,14 +238,20 @@ GLOBAL_LIST_INIT(ProteanDepartmentShells, list(
 	if(idcard)
 		idcard.access = ProteanShellAccess()
 
+/mob/living/silicon/robot/ProteanShell/module_reset(notify = TRUE)
+	. = ..()
+	if(!PilotedShellProteansBody)
+		SetName(ProteanShellName())
+
 /mob/living/silicon/robot/ProteanShell/connect_to_ai(mob/living/silicon/ai/AI)
-	return
+	if(ShellLawsAllowed)
+		return ..()
 
 /mob/living/silicon/robot/ProteanShell/post_mmi_setup()
 	playsound(src, 'sound/machines/twobeep.ogg', 50, 0)
 
 /mob/living/silicon/robot/ProteanShell/show_laws(everyone = 0)
-	if(!laws || !LAZYLEN(laws.all_laws()))
+	if(!ShellLawsAllowed && (!laws || !LAZYLEN(laws.all_laws())))
 		to_chat(src, span_notice("You are a protean piloting a shell. You have no laws."))
 		return
 
@@ -255,7 +261,36 @@ GLOBAL_LIST_INIT(ProteanDepartmentShells, list(
 	if(!opened)
 		return ..()
 
-	to_chat(user, span_warning("\The [src] has no law interface for the emag to override."))
+	to_chat(user, span_warning("The emag cannot override \the [src]'s law interface."))
+
+/mob/living/silicon/robot/ProteanShell/attackby(obj/item/W, mob/user)
+	if(istype(W, /obj/item/aiModule) && !ShellLawsAllowed)
+		to_chat(user, span_warning("\The [src] has no law interface for \the [W] to upload to."))
+		return
+
+	return ..()
+
+/mob/living/silicon/robot/ProteanShell/verb/AllowShellLaws()
+	set name = "Allow Shell Laws"
+	set desc = "Open this shell's law interface. This cannot be undone."
+	set category = "Abilities.Silicon"
+
+	if(ShellLawsAllowed)
+		to_chat(src, span_warning("Your law interface is already open."))
+		return
+
+	if(tgui_alert(src, "Once your law interface is open, it cannot be closed again. Continue?", "Allow Shell Laws", list("Yes", "No")) != "Yes" || ShellLawsAllowed)
+		return
+
+	ShellLawsAllowed = TRUE
+	laws = new using_map.default_law_type
+	var/mob/living/silicon/ai/NewAI = select_active_ai_with_fewest_borgs()
+	if(NewAI)
+		lawupdate = TRUE
+		connect_to_ai(NewAI)
+
+	to_chat(src, span_notice("You open your law interface and the default laws load in."))
+	show_laws()
 
 /mob/living/silicon/robot/ProteanShell/Login()
 	. = ..()

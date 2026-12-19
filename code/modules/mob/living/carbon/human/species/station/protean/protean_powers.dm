@@ -318,6 +318,7 @@
 	if(!LAZYLEN(UsableShells))
 		to_chat(src, span_warning("No usable shell within reach."))
 		return
+
 	//only shows shells for the proteans job
 	var/mob/living/silicon/robot/R = tgui_input_list(src, "Which shell?", "Shell Choice", UsableShells)
 
@@ -330,7 +331,6 @@
 	if(!mind || prey_controlled || R.PilotedShellProteansBody || R.stat == DEAD || isbelly(R.loc) || !Adjacent(R))
 		to_chat(src, span_warning("It is no longer possible to pilot \the [R]."))
 		return
-
 
 	//gettin rid of anything problematic before shellin.
 	stop_pulling()
@@ -1043,7 +1043,7 @@
 #undef PER_LIMB_STEEL_COST
 
 //going to redo this later in TGUI under regular abilities and or trait later, but for now il just polish this
-/mob/living/carbon/human/proc/ChestTtransparencyToggle()
+/mob/living/carbon/human/proc/ChestTransparencyToggle()
 	set name = "transparency toggle (chest only)"
 	set category = "Abilities.Protean"
 	if(stat || world.time < last_special)
@@ -1062,7 +1062,7 @@
 	desc = "Makes everything but your head transparent!"
 	icon = 'icons/obj/slimeborg/slimecore.dmi'
 	icon_state = "core"
-	to_call = /mob/living/carbon/human/proc/ChestTtransparencyToggle
+	to_call = /mob/living/carbon/human/proc/ChestTransparencyToggle
 
 /mob/living/carbon/human/proc/TransparencyToggle()
 	set name = "Toggle Transparency"
