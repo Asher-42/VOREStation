@@ -27,10 +27,7 @@ GLOBAL_LIST_INIT(ProteanDepartmentShells, list(
 	return ShellGivenName || "[modtype] Protean Shell [num2text(ident)]"
 
 /mob/living/silicon/robot/proc/ProteanShellAccess()
-	if(!PilotedShellProteansBody)
-		return list()
-
-	return PilotedShellProteansBody.GetAccess() || list()
+	return PilotedShellProteansBody?.GetAccess() || list()
 
 // Premade AI shell, for roundstart shells.
 /mob/living/silicon/robot/ai_shell/Initialize(mapload)
@@ -153,7 +150,7 @@ GLOBAL_LIST_INIT(ProteanDepartmentShells, list(
 	SetName(ProteanShellName())
 	update_icon()
 
-	if(!H || QDELETED(H))
+	if(QDELETED(H))
 		ghostize()
 		return
 
@@ -181,14 +178,12 @@ GLOBAL_LIST_INIT(ProteanDepartmentShells, list(
 	absorb_langs()
 	H.absorb_langs()
 
-	if(mind)
-		mind.transfer_to(H)
+	mind?.transfer_to(H)
 
 	if(PShellMessage)
 		to_chat(H, span_notice(PShellMessage))
 
-	if(H.client)
-		H.reset_perspective()
+	H.reset_perspective()
 
 /mob/living/silicon/robot/proc/undeploy_act()
 	set name = "Release Control"
@@ -221,17 +216,17 @@ GLOBAL_LIST_INIT(ProteanDepartmentShells, list(
 
 /mob/living/silicon/robot/ProteanShell
 	ProteanShell = TRUE
-	scrambledcodes = TRUE
 	var/ShellLawsAllowed = FALSE
 
 /mob/living/silicon/robot/ProteanShell/Initialize(mapload)
 	. = ..()
 
+	scrambledcodes = TRUE
 	laws = new /datum/ai_laws()
 	lawupdate = FALSE
 
 	SetName(ProteanShellName())
-	GLOB.AvailableProteanShells |= src
+	GLOB.AvailableProteanShells += src
 
 /mob/living/silicon/robot/ProteanShell/init_id(idcard_type)
 	. = ..()
@@ -251,7 +246,7 @@ GLOBAL_LIST_INIT(ProteanDepartmentShells, list(
 	playsound(src, 'sound/machines/twobeep.ogg', 50, 0)
 
 /mob/living/silicon/robot/ProteanShell/show_laws(everyone = 0)
-	if(!ShellLawsAllowed && (!laws || !LAZYLEN(laws.all_laws())))
+	if(!ShellLawsAllowed && !length(laws?.all_laws()))
 		to_chat(src, span_notice("You are a protean piloting a shell. You have no laws."))
 		return
 
@@ -283,7 +278,7 @@ GLOBAL_LIST_INIT(ProteanDepartmentShells, list(
 		return
 
 	ShellLawsAllowed = TRUE
-	laws = new using_map.default_law_type
+	laws = new /datum/ai_laws/nanotrasen
 	var/mob/living/silicon/ai/NewAI = select_active_ai_with_fewest_borgs()
 	if(NewAI)
 		lawupdate = TRUE

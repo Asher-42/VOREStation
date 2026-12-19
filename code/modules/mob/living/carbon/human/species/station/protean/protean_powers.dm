@@ -264,13 +264,12 @@
 	var/datum/job/J = SSjob.get_job(mind?.assigned_role)
 	var/list/JobShells = list()
 
-	if(J)
-		for(var/Department in J.departments)
-			var/list/DepartmentShells = GLOB.ProteanDepartmentShells[Department]
-			if(DepartmentShells)
-				JobShells |= DepartmentShells
+	for(var/Department in J?.departments)
+		var/list/DepartmentShells = GLOB.ProteanDepartmentShells[Department]
+		if(DepartmentShells)
+			JobShells |= DepartmentShells
 
-	if(!LAZYLEN(JobShells))
+	if(!length(JobShells))
 		JobShells += "Standard"
 
 	return JobShells
@@ -305,17 +304,18 @@
 	var/WrongModule = FALSE
 
 	for(var/mob/living/silicon/robot/R as anything in GLOB.AvailableProteanShells)
-		if(!R.PilotedShellProteansBody && R.stat != DEAD && !isbelly(R.loc) && Adjacent(R))
-			if(R.module && !(R.modtype in AllowedDepartmentShells))
-				WrongModule = TRUE
-				continue
-			UsableShells += R
+		if(R.PilotedShellProteansBody || R.stat == DEAD || isbelly(R.loc) || !Adjacent(R))
+			continue
+		if(R.module && !(R.modtype in AllowedDepartmentShells))
+			WrongModule = TRUE
+			continue
+		UsableShells += R
 
-	if(!LAZYLEN(UsableShells) && WrongModule)
+	if(!length(UsableShells) && WrongModule)
 		to_chat(src, span_warning("That shell is set up for another job. It needs a module reset before you can pilot it."))
 		return
 
-	if(!LAZYLEN(UsableShells))
+	if(!length(UsableShells))
 		to_chat(src, span_warning("No usable shell within reach."))
 		return
 
@@ -334,19 +334,13 @@
 
 	//gettin rid of anything problematic before shellin.
 	stop_pulling()
-	if(pulledby)
-		pulledby.stop_pulling()
+	pulledby?.stop_pulling()
+	buckled?.unbuckle_mob(src)
+	for(var/BuckledMob in buckled_mobs)
+		riding_datum.force_dismount(BuckledMob)
 
-	if(buckled)
-		buckled.unbuckle_mob()
-	if(LAZYLEN(buckled_mobs))
-		for(var/BuckledMob in buckled_mobs)
-			riding_datum.force_dismount(BuckledMob)
-
-	if(l_hand)
-		drop_l_hand()
-	if(r_hand)
-		drop_r_hand()
+	drop_l_hand()
+	drop_r_hand()
 	remove_micros(src, src)
 
 	R.PilotedShellProteansBody = src
