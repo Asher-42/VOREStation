@@ -311,9 +311,22 @@ GLOBAL_LIST_INIT(ProteanDepartmentShells, list(
 
 /mob/living/silicon/robot/ProteanShell/death(gibbed)
 	if(PilotedShellProteansBody && !prey_controlled && stat != DEAD)
-		ProteanReleaseShell("Your shell has been destroyed.")
+		var/mob/living/carbon/human/H = PilotedShellProteansBody
+		if(isbelly(loc))
+			ProteanReleaseShell("Your shell has been digested.")
+			if(!QDELETED(H))
+				H.death()
+		else
+			ProteanReleaseShell("Your shell has been destroyed.")
 
 	return ..()
+
+/mob/living/silicon/robot/ProteanShell/take_overall_damage()
+	. = ..()
+	if(stat == DEAD || !isbelly(loc) || length(get_damageable_components()))
+		return
+
+	death()
 
 /mob/living/silicon/robot/ProteanShell/Destroy()
 	if(PilotedShellProteansBody && !prey_controlled)
