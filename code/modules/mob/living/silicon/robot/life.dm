@@ -65,7 +65,7 @@
 
 /mob/living/silicon/robot/handle_regular_status_updates()
 
-	if(camera && !scrambledcodes)
+	if(camera && (!scrambledcodes || ProteanShell))
 		if(stat == 2 || wires.is_cut(WIRE_BORG_CAMERA))
 			camera.set_status(0)
 		else
@@ -149,8 +149,8 @@
 	else
 		blinded = 1
 
-	// Call parent to handle signals
-	. = ..()
+	//fixes spam waking up bug with borgs when getting digested
+	return stat != DEAD
 
 /mob/living/silicon/robot/handle_vision()
 	var/fullbright = FALSE
