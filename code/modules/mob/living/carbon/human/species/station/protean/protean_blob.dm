@@ -447,9 +447,7 @@
 
 		var/client/C = client
 
-		var/obj/item/rig/protean/GuestRig = ProtRigWorn()
-		if(GuestRig)
-			drop_from_inventory(GuestRig)
+		drop_from_inventory(ProtRigWorn())
 
 		//Record where they should go
 		var/atom/creation_spot = drop_location()

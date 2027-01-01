@@ -763,13 +763,7 @@
 						protie.visible_message(span_danger("[protie] latched onto [target]!"), span_danger("You latch yourself onto [target]!"))
 						target.Weaken(3)
 						nano_rig_transform(1)
-						ProteanClearHostsBack(target)
-						spawn(5)	//Have to give time for the above proc to resolve
-						//S.OurRig.forceMove(target)
-						target.equip_to_slot(S.OurRig, slot_back)
-						S.OurRig.Moved()
-						spawn(1)	//Same here :(
-						S.OurRig.wearer = target
+						addtimer(CALLBACK(src, PROC_REF(ProteanLatchOnto), target), 0.5 SECONDS)
 			else
 				to_chat(protie, span_warning("You need a more aggressive grab to do this!"))
 		else
@@ -777,18 +771,25 @@
 	else
 		to_chat(protie, span_warning("You need to be grabbing a humanoid mob aggressively to latch onto them."))
 
-/mob/living/carbon/human/proc/ProteanClearHostsBack(mob/living/carbon/human/target)
-	var/datum/species/protean/S = species
-	var/obj/item/rig/protean/GuestRig = target.ProtRigWorn()
-	if(GuestRig)
-		target.drop_from_inventory(GuestRig)
-	if(istype(target.species, /datum/species/protean) && istype(target.back, /obj/item/rig/protean))
-		var/obj/item/rig/protean/HostRig = target.back
-		target.drop_from_inventory(HostRig)
-		HostRig.moveToNullspace()
-		S.OurRig.StashedHostRig = HostRig
+/mob/living/carbon/human/proc/ProteanLatchOnto(mob/living/carbon/human/target)
+	var/datum/species/protean/protean_species = species
+	var/obj/item/rig/protean/core = protean_species.OurRig
+	if(!target.loc || temporary_form?.loc != core)
 		return
 	target.drop_from_inventory(target.back)
+	var/datum/species/protean/host_species = target.species
+	if(istype(host_species) && host_species.OurRig)
+		target.drop_from_inventory(host_species.OurRig)
+		host_species.OurRig.moveToNullspace()
+	target.equip_to_slot(core, slot_back)
+	core.Moved()
+
+/mob/living/carbon/human/proc/RestoreHostRig()
+	var/datum/species/protean/protean_species = species
+	if(back || !istype(protean_species) || !protean_species.OurRig || protean_species.OurRig.loc)
+		return
+	equip_to_slot_if_possible(protean_species.OurRig, slot_back)
+	protean_species.OurRig.Moved()
 
 /mob/living/carbon/human/proc/nano_assimilate()
 	set name = "Assimilate Host"
